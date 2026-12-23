@@ -367,6 +367,27 @@ pub static TOOLS: &[ToolSpec] = &[
         needs: &[],
     },
     ToolSpec {
+        name: "laravel-lsp",
+        display: "Laravel LSP",
+        kind: LanguageServer,
+        commands: &["laravel-lsp"],
+        method: Method::Release {
+            source: ReleaseSource::GitHub { repo: "laravel/lsp" },
+            assets: &[
+                rule(Mac, Arm64, "server-*-arm64-darwin"),
+                rule(Mac, X64, "server-*-x64-darwin"),
+                rule(Linux, Arm64, "server-*-arm64-linux"),
+                rule(Linux, X64, "server-*-x64-linux"),
+                rule(Windows, X64, "server-*-x64-win32.exe"),
+            ],
+            locate: &["laravel-lsp"],
+        },
+        fallback: None,
+        version: V,
+        homepage: "https://github.com/laravel/lsp",
+        needs: &[],
+    },
+    ToolSpec {
         name: "gopls",
         display: "gopls",
         kind: LanguageServer,
@@ -1073,5 +1094,35 @@ mod tests {
         assert_eq!(select_asset(&names, rules, win_x64), Some("kotlin-server-263.7084.0.win.zip"));
         let win_arm = Platform { os: Windows, arch: Arm64 };
         assert_eq!(select_asset(&names, rules, win_arm), Some("kotlin-server-263.7084.0-aarch64.win.zip"));
+    }
+
+    #[test]
+    fn laravel_lsp_picks_the_native_release_asset() {
+        use crate::platform::{Platform, select_asset};
+        let names = [
+            "laravel-lsp",
+            "server-v0.0.32-arm64-darwin",
+            "server-v0.0.32-x64-darwin",
+            "server-v0.0.32-arm64-linux",
+            "server-v0.0.32-x64-linux",
+            "server-v0.0.32-x64-win32.exe",
+        ];
+        let rules = find("laravel-lsp").unwrap().asset_rules();
+        assert_eq!(select_asset(&names, rules, Platform { os: Mac, arch: Arm64 }), Some("server-v0.0.32-arm64-darwin"));
+        assert_eq!(select_asset(&names, rules, Platform { os: Mac, arch: X64 }), Some("server-v0.0.32-x64-darwin"));
+        assert_eq!(
+            select_asset(&names, rules, Platform { os: Linux, arch: Arm64 }),
+            Some("server-v0.0.32-arm64-linux")
+        );
+        assert_eq!(select_asset(&names, rules, Platform { os: Linux, arch: X64 }), Some("server-v0.0.32-x64-linux"));
+        assert_eq!(
+            select_asset(&names, rules, Platform { os: Windows, arch: X64 }),
+            Some("server-v0.0.32-x64-win32.exe")
+        );
+        // No native Windows ARM64 build: the x64 binary runs under emulation.
+        assert_eq!(
+            select_asset(&names, rules, Platform { os: Windows, arch: Arm64 }),
+            Some("server-v0.0.32-x64-win32.exe")
+        );
     }
 }

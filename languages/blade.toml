@@ -1,0 +1,16 @@
+id = "blade"
+name = "Blade"
+extensions = ["blade.php"]
+block-comment = ["{{--", "--}}"]
+indent = { tab-size = 4, insert-spaces = true }
+# CodeMirror's PHP mode handles the HTML around PHP blocks; Blade directives
+# themselves are plain text until a Blade mode/grammar is added.
+ui-mode = "PHP"
+
+[[language-servers]]
+name = "laravel-lsp"
+command = "laravel-lsp"
+root-markers = ["artisan"]
+require-root-marker = true
+initialization-options = { phpEnvironment = "auto" }
+install-hint = "Install Laravel LSP (PHP 8.2+): composer global require laravel/lsp"

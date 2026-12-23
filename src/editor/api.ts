@@ -25,10 +25,12 @@ import {
   type EditorState,
   type Extension,
   type RangeSet,
+  type Text,
   type Transaction,
 } from "@codemirror/state";
 import { GutterMarker, ViewPlugin, type EditorView } from "@codemirror/view";
 import type { LanguageDescription } from "@codemirror/language";
+import type { Location } from "@/platform/ipc";
 import { create } from "zustand";
 import { maybeEditorService } from "@/workbench/contributions";
 
@@ -652,4 +654,80 @@ export function onWorkspaceEditHistory(listener: (state: WorkspaceEditHistorySta
 /** @internal editor/core only. */
 export function _emitWorkspaceEditHistory(state: WorkspaceEditHistoryState) {
   for (const listener of workspaceHistoryListeners) listener(state);
+}
+
+// ---------------------------------------------------------------------------
+// External navigation providers (frameworks whose references are strings, not
+// symbols: Laravel route names, controller actions, view names…). Consulted
+// when the language server returns no declaration, and before generic file
+// path links for ⌘-click.
+
+export interface ExternalReference {
+  from: number;
+  to: number;
+  path: string;
+}
+
+/** Returns declaration targets for the caret, or null/[] when it does not handle it. */
+export type ExternalDefinitionProvider = (
+  ctx: EditorDocContext,
+  text: Text,
+  offset: number,
+) => Promise<Location[] | null>;
+
+/** Returns the file a string reference at the caret points to, or null. */
+export type ExternalReferenceProvider = (
+  ctx: EditorDocContext,
+  text: Text,
+  offset: number,
+) => Promise<ExternalReference | null>;
+
+const externalDefinitionProviders = new Map<number, ExternalDefinitionProvider>();
+const externalReferenceProviders = new Map<number, ExternalReferenceProvider>();
+let externalProviderId = 0;
+
+export function registerExternalDefinitionProvider(provider: ExternalDefinitionProvider): () => void {
+  const id = externalProviderId++;
+  externalDefinitionProviders.set(id, provider);
+  return () => {
+    if (externalDefinitionProviders.get(id) === provider) externalDefinitionProviders.delete(id);
+  };
+}
+
+export function registerExternalReferenceProvider(provider: ExternalReferenceProvider): () => void {
+  const id = externalProviderId++;
+  externalReferenceProviders.set(id, provider);
+  return () => {
+    if (externalReferenceProviders.get(id) === provider) externalReferenceProviders.delete(id);
+  };
+}
+
+/** Declaration targets from the first provider that handles the position. */
+export async function externalDefinitions(ctx: EditorDocContext, text: Text, offset: number): Promise<Location[]> {
+  for (const provider of externalDefinitionProviders.values()) {
+    try {
+      const targets = await provider(ctx, text, offset);
+      if (targets?.length) return targets;
+    } catch (e) {
+      console.debug("[external definition]", e);
+    }
+  }
+  return [];
+}
+
+/** The file reference at `offset` from the first provider that handles it. */
+export async function externalReferenceAt(
+  ctx: EditorDocContext,
+  text: Text,
+  offset: number,
+): Promise<ExternalReference | null> {
+  for (const provider of externalReferenceProviders.values()) {
+    try {
+      const ref = await provider(ctx, text, offset);
+      if (ref) return ref;
+    } catch (e) {
+      console.debug("[external reference]", e);
+    }
+  }
+  return null;
 }

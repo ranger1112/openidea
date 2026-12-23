@@ -8,7 +8,7 @@
  */
 import type { Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { whenSynced, type EditorDocContext } from "@/editor/api";
+import { whenSynced, externalReferenceAt, type EditorDocContext } from "@/editor/api";
 import { call, commands, isTauri, type DocumentLink } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { executeAction } from "@/platform/actions";
@@ -185,13 +185,17 @@ export async function followReference(ref: Reference): Promise<void> {
  */
 export async function referenceAt(view: EditorView, doc: EditorDocContext, offset: number): Promise<Reference | null> {
   const link = linkReference(view.state.doc, await documentLinks(view, doc), offset);
+  if (link?.kind === "url") return link;
+  if (link?.kind === "file" && (await isFile(link.path))) return link;
+  // Framework string references (Laravel route names, controller actions, views).
+  const external = await externalReferenceAt(doc, view.state.doc, offset);
+  if (external) return { kind: "file", from: external.from, to: external.to, path: external.path };
   const ref = textReference(view.state.doc, offset);
   if (link?.kind !== "file") {
     if (link) return link;
     if (!ref || doc.virtual) return ref?.kind === "url" ? ref : null;
     return resolvePath(ref, doc.path);
   }
-  if (await isFile(link.path)) return link;
   // Servers resolve `/x` against the file system or workspace root; web roots (`public/`) are ours.
   const own = ref && !doc.virtual ? await resolvePath(ref, doc.path) : null;
   if (own) return own;

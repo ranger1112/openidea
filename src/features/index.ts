@@ -12,6 +12,7 @@ import { activate as projectTree } from "./project-tree";
 import { activate as search } from "./search";
 import { activate as dependencies } from "./dependencies";
 import { activate as codeInsight } from "./code-insight";
+import { activate as laravel } from "./laravel";
 import { activate as vcs, activateSettingsPages as vcsPages } from "./vcs";
 import { activate as terminal } from "./terminal";
 import { activate as run } from "./run";
@@ -56,6 +57,7 @@ const features: Array<[string, Activate]> = [
   ["project-tree", projectTree],
   ["search", search],
   ["code-insight", codeInsight],
+  ["laravel", laravel],
   ["dependencies", dependencies],
   ["vcs", vcs],
   ["terminal", terminal],

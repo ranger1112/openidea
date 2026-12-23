@@ -10,6 +10,7 @@ use std::sync::Arc;
 const BUILTIN: &[(&str, &str)] = &[
     ("asciidoc", include_str!("../../../languages/asciidoc.toml")),
     ("bat", include_str!("../../../languages/bat.toml")),
+    ("blade", include_str!("../../../languages/blade.toml")),
     ("c", include_str!("../../../languages/c.toml")),
     ("clojure", include_str!("../../../languages/clojure.toml")),
     ("cmake", include_str!("../../../languages/cmake.toml")),
@@ -777,6 +778,7 @@ mod tests {
             ("a.rb", "ruby"),
             ("Gemfile", "ruby"),
             ("index.php", "php"),
+            ("welcome.blade.php", "blade"),
             ("init.lua", "lua"),
             ("main.dart", "dart"),
             ("build.zig", "zig"),

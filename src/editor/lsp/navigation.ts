@@ -28,6 +28,7 @@ import {
   CONTRIBUTED_DEFINITION,
   activeEditor,
   contributedAt,
+  externalDefinitions,
   whenSynced,
   type ContributedDefinition,
   type EditorDocContext,
@@ -178,28 +179,43 @@ export async function gotoTargets(view: EditorView, kind: GotoKind, at?: number)
       reportLspError(view, e, true);
       return;
     }
-    // Web references and links need no server.
-    if ((await gotoWebReference(view, doc, pos, offset)) || (await followReferenceAt(view, doc, offset))) return;
-    serverDown = isUnavailable(e);
-    // Dumb mode: the server is not ready / failing — answer from the syntax tree.
-    const fb = await gotoFallback(view, doc, pos);
-    if (!fb) {
-      reportLspError(view, e, true);
-      return;
+    // Framework string references (Laravel routes/actions/views) need no server.
+    const external = await externalDefinitions(doc, view.state.doc, offset);
+    if (external.length) {
+      locs = external;
+    } else {
+      // Web references and links need no server.
+      if ((await gotoWebReference(view, doc, pos, offset)) || (await followReferenceAt(view, doc, offset))) return;
+      serverDown = isUnavailable(e);
+      // Dumb mode: the server is not ready / failing — answer from the syntax tree.
+      const fb = await gotoFallback(view, doc, pos);
+      if (!fb) {
+        reportLspError(view, e, true);
+        return;
+      }
+      locs = fb;
+      fromSyntax = true;
     }
-    locs = fb;
-    fromSyntax = true;
   }
   if (!locs.length) {
-    // The server has no definition here: a link (`href`, `#include`, Markdown) or a file path.
-    if (
-      declaration &&
-      !fromSyntax &&
-      ((await gotoWebReference(view, doc, pos, offset)) || (await followReferenceAt(view, doc, offset)))
-    )
+    // Framework string references (Laravel route names, controller actions, views).
+    if (declaration) {
+      const external = await externalDefinitions(doc, view.state.doc, offset);
+      if (external.length) {
+        locs = external;
+      }
+    }
+    if (!locs.length) {
+      // The server has no definition here: a link (`href`, `#include`, Markdown) or a file path.
+      if (
+        declaration &&
+        !fromSyntax &&
+        ((await gotoWebReference(view, doc, pos, offset)) || (await followReferenceAt(view, doc, offset)))
+      )
+        return;
+      showHint(view, serverDown ? `${NOT_FOUND[kind]}: no language server is running for this file` : NOT_FOUND[kind]);
       return;
-    showHint(view, serverDown ? `${NOT_FOUND[kind]}: no language server is running for this file` : NOT_FOUND[kind]);
-    return;
+    }
   }
   // IDEA: ⌘B on a declaration shows its usages.
   if (kind === "definition" && isSelfTarget(locs, doc.path, pos)) {
